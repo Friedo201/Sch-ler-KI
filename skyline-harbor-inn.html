@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skyline Harbor Inn</title>
+  <style>
+    :root {
+      --bg1: #8fd3ff;
+      --bg2: #d9f2ff;
+      --panel: #ffffffd9;
+      --accent: #4b7cff;
+      --accent2: #19b883;
+      --danger: #e55353;
+      --ink: #1f2a44;
+      --shadow: 0 10px 24px rgba(31, 42, 68, 0.15);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(140deg, var(--bg1), var(--bg2));
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 10px;
+    }
+    .app {
+      width: min(1100px, 100%);
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 10px;
+    }
+    .board-wrap {
+      position: relative;
+      background: #f6fbff;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      min-height: 620px;
+    }
+    #board {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 620px;
+      background:
+        radial-gradient(circle at 10% 10%, #ffffffbf 0 12%, transparent 13%),
+        linear-gradient(#edf7ff, #dff2ff);
+    }
+    .zone {
+      position: absolute;
+      border-radius: 12px;
+      border: 2px dashed #aacbe0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #447;
+      background: #ffffffcc;
+    }
+    .entity {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      pointer-events: none;
+    }
+    .player { background: #4b7cff; }
+    .guest { background: #ff9f5a; }
+    .helper { background: #8b63ff; }
+    .room {
+      position: absolute;
+      width: 88px;
+      height: 88px;
+      border-radius: 14px;
+      border: 2px solid #8bb9da;
+      background: #e8f8ff;
+      box-shadow: inset 0 -10px 20px rgba(0, 0, 0, 0.05);
+      padding: 6px;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .room.locked { filter: grayscale(0.9); opacity: 0.5; }
+    .room .state { font-weight: 700; }
+    .coin {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffce34;
+      border: 2px solid #e4aa00;
+      transform: translate(-50%, -50%);
+      animation: bob 1s infinite ease-in-out;
+    }
+    @keyframes bob { 50% { transform: translate(-50%, calc(-50% - 4px)); } }
+
+    .hud {
+      background: var(--panel);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: calc(100vh - 20px);
+      overflow: auto;
+    }
+    h1 { margin: 4px 0 0; font-size: 1.1rem; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 8px;
+      border: 1px solid #d6e7f5;
+    }
+    .value { font-size: 1.2rem; font-weight: 800; }
+    .upgrades { display: flex; flex-direction: column; gap: 8px; }
+    .upgrade {
+      border: 1px solid #cfdef0;
+      background: #fff;
+      border-radius: 12px;
+      padding: 8px;
+      display: grid;
+      gap: 6px;
+    }
+    .upgrade button, .btn {
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      padding: 8px;
+      cursor: pointer;
+    }
+    .upgrade button:disabled { background: #9caed6; cursor: not-allowed; }
+    .tasks ul { margin: 0; padding-left: 18px; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(14, 28, 50, 0.78);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      z-index: 999;
+      padding: 16px;
+      text-align: center;
+    }
+    .modal {
+      width: min(560px, 96%);
+      background: linear-gradient(155deg, #294680, #345ca8);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+    .legend { font-size: 0.9rem; opacity: 0.9; }
+    .joystick {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: #ffffffcc;
+      border: 2px solid #a8c3d8;
+      display: none;
+      touch-action: none;
+      z-index: 20;
+    }
+    .knob {
+      position: absolute;
+      left: 50%; top: 50%;
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: #4b7cff;
+    }
+    @media (max-width: 940px) {
+      .app { grid-template-columns: 1fr; }
+      .hud { max-height: none; }
+      .joystick { display: block; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="board-wrap">
+    <div id="board"></div>
+    <div class="joystick" id="joystick"><div class="knob" id="knob"></div></div>
+    <div class="overlay" id="menuOverlay">
+      <div class="modal">
+        <h2>Skyline Harbor Inn</h2>
+        <p>Baue ein stylisches Hafen-Hotel auf: Gäste empfangen, Zimmer pflegen, Einnahmen sammeln, Team ausbauen.</p>
+        <p class="legend">Steuerung: WASD/Pfeiltasten oder Tippen/Klicken aufs Spielfeld.</p>
+        <button class="btn" id="startBtn">Spiel starten</button>
+      </div>
+    </div>
+    <div class="overlay" id="gameOverOverlay" style="display:none">
+      <div class="modal">
+        <h2>Hotel geschlossen</h2>
+        <p>Die Gästezufriedenheit ist auf 0 gefallen.</p>
+        <button class="btn" id="resetBtn">Neustart</button>
+      </div>
+    </div>
+  </div>
+  <aside class="hud">
+    <h1>Hotelleitung</h1>
+    <div class="stats">
+      <div class="card"><div>💰 Geld</div><div class="value" id="money">0</div></div>
+      <div class="card"><div>⭐ Ruf</div><div class="value" id="reputation">100</div></div>
+      <div class="card"><div>🧳 Wartende Gäste</div><div class="value" id="waiting">0</div></div>
+      <div class="card"><div>🏨 Freie Zimmer</div><div class="value" id="freeRooms">0</div></div>
+    </div>
+    <div class="card tasks">
+      <strong>Aktuelle Aufgaben</strong>
+      <ul id="tasks"></ul>
+    </div>
+    <div class="upgrades" id="upgrades"></div>
+    <div class="card"><label><input type="checkbox" id="soundToggle" checked /> Sound aktiv</label></div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const board = document.getElementById('board');
+  const menuOverlay = document.getElementById('menuOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const statsEls = {
+    money: document.getElementById('money'),
+    reputation: document.getElementById('reputation'),
+    waiting: document.getElementById('waiting'),
+    freeRooms: document.getElementById('freeRooms'),
+    tasks: document.getElementById('tasks')
+  };
+  const upgradesEl = document.getElementById('upgrades');
+
+  // Sehr einfache Sound-Struktur (WebAudio-Beep als Platzhalter).
+  const SFX = {
+    ctx: null,
+    enabled: true,
+    play(freq = 440, duration = 0.08, type = 'sine') {
+      if (!this.enabled) return;
+      if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.value = 0.03;
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start();
+      o.stop(this.ctx.currentTime + duration);
+    }
+  };
+  document.getElementById('soundToggle').addEventListener('change', e => SFX.enabled = e.target.checked);
+
+  const world = {
+    width: 900,
+    height: 620,
+    reception: { x: 120, y: 110, r: 44 },
+    entrance: { x: 70, y: 550 },
+    zones: [
+      { id: 'reception', x: 45, y: 45, w: 150, h: 130, label: 'Rezeption' },
+      { id: 'lounge', x: 230, y: 45, w: 170, h: 130, label: 'Sky Lounge (ab Bereich 1)' },
+      { id: 'spa', x: 430, y: 45, w: 170, h: 130, label: 'Wellness (ab Bereich 2)' }
+    ],
+    rooms: [
+      { id: 1, x: 260, y: 250, unlocked: true },
+      { id: 2, x: 380, y: 250, unlocked: true },
+      { id: 3, x: 500, y: 250, unlocked: false },
+      { id: 4, x: 620, y: 250, unlocked: false },
+      { id: 5, x: 260, y: 360, unlocked: false },
+      { id: 6, x: 380, y: 360, unlocked: false },
+      { id: 7, x: 500, y: 360, unlocked: false },
+      { id: 8, x: 620, y: 360, unlocked: false }
+    ]
+  };
+
+  const state = {
+    running: false,
+    money: 120,
+    reputation: 100,
+    guests: [],
+    helpers: [],
+    player: { x: 120, y: 520, speed: 165, target: null },
+    keys: {},
+    spawnTimer: 0,
+    spawnEvery: 5,
+    cleanSeconds: 3,
+    roomIncomeBase: 35,
+    areaLevel: 0,
+    upgrades: {
+      guests: 0,
+      speed: 0,
+      cleaning: 0,
+      rooms: 0,
+      helpers: 0,
+      areas: 0
+    }
+  };
+
+  const roomState = {};
+  world.rooms.forEach(r => roomState[r.id] = { status: r.unlocked ? 'clean' : 'locked', timer: 0, coin: 0, guestId: null });
+
+  const upgradeDefs = [
+    { id: 'guests', name: 'Mehr Gäste', desc: 'Spawnt Gäste schneller.', base: 70, growth: 1.55, max: 8,
+      apply: lvl => state.spawnEvery = Math.max(1.4, 5 - lvl * 0.45)
+    },
+    { id: 'speed', name: 'Schnellere Bewegung', desc: 'Du läufst schneller.', base: 80, growth: 1.5, max: 7,
+      apply: lvl => state.player.speed = 165 + lvl * 28
+    },
+    { id: 'cleaning', name: 'Schnelleres Reinigen', desc: 'Weniger Zeit pro Zimmerreinigung.', base: 95, growth: 1.6, max: 7,
+      apply: lvl => state.cleanSeconds = Math.max(0.9, 3 - lvl * 0.3)
+    },
+    { id: 'rooms', name: 'Neue Zimmer', desc: 'Schaltet zusätzliche Zimmer frei.', base: 130, growth: 1.7, max: 6,
+      apply: lvl => unlockRooms(lvl + 2)
+    },
+    { id: 'helpers', name: 'Mitarbeiter', desc: 'Automatische Hilfe bei Check-in und Reinigung.', base: 220, growth: 1.85, max: 3,
+      apply: lvl => syncHelpers(lvl)
+    },
+    { id: 'areas', name: 'Weitere Bereiche', desc: 'Erhöht Einnahmen und Hotel-Attraktivität.', base: 260, growth: 2.0, max: 2,
+      apply: lvl => state.areaLevel = lvl
+    }
+  ];
+
+  function getCost(def) {
+    const lvl = state.upgrades[def.id];
+    return Math.floor(def.base * Math.pow(def.growth, lvl));
+  }
+
+  function unlockRooms(countUnlocked) {
+    world.rooms.forEach((r, i) => {
+      if (i < countUnlocked) {
+        if (roomState[r.id].status === 'locked') roomState[r.id].status = 'clean';
+      }
+    });
+  }
+
+  function syncHelpers(level) {
+    while (state.helpers.length < level) {
+      state.helpers.push({ id: Date.now() + Math.random(), x: 170 + state.helpers.length * 32, y: 520, task: null });
+    }
+    state.helpers = state.helpers.slice(0, level);
+  }
+
+  function addGuest() {
+    const id = Date.now() + Math.random();
+    state.guests.push({ id, x: world.entrance.x, y: world.entrance.y, state: 'queue', roomId: null, patience: 18 });
+  }
+
+  function nearest(a, b, d = 24) {
+    const dx = a.x - b.x, dy = a.y - b.y;
+    return dx * dx + dy * dy <= d * d;
+  }
+
+  function updateGuestLogic(dt) {
+    const queue = state.guests.filter(g => g.state === 'queue');
+    queue.forEach((g, i) => {
+      const target = { x: world.reception.x + Math.min(i, 4) * 26, y: world.reception.y + 66 + Math.floor(i / 5) * 24 };
+      moveEntity(g, target, 90, dt);
+      g.patience -= dt;
+      if (g.patience <= 0) {
+        g.state = 'left';
+        state.reputation = Math.max(0, state.reputation - 8);
+      }
+    });
+
+    state.guests.forEach(g => {
+      if (g.state === 'toRoom') {
+        const room = world.rooms.find(r => r.id === g.roomId);
+        moveEntity(g, { x: room.x + 44, y: room.y + 44 }, 95, dt);
+        if (nearest(g, { x: room.x + 44, y: room.y + 44 }, 8)) {
+          g.state = 'staying';
+          roomState[room.id].timer = 8 + Math.random() * 7;
+        }
+      }
+    });
+
+    state.guests = state.guests.filter(g => g.state !== 'left');
+  }
+
+  function moveEntity(ent, target, speed, dt) {
+    const dx = target.x - ent.x, dy = target.y - ent.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.1) return;
+    const step = Math.min(dist, speed * dt);
+    ent.x += (dx / dist) * step;
+    ent.y += (dy / dist) * step;
+  }
+
+  function tryCheckIn(byHelper = false) {
+    const queue = state.guests.filter(g => g.state === 'queue');
+    if (!queue.length) return false;
+    const freeRoom = world.rooms.find(r => roomState[r.id].status === 'clean');
+    if (!freeRoom) return false;
+    if (!byHelper && !nearest(state.player, world.reception, 44)) return false;
+
+    const guest = queue[0];
+    guest.state = 'toRoom';
+    guest.roomId = freeRoom.id;
+    roomState[freeRoom.id].status = 'occupied';
+    roomState[freeRoom.id].guestId = guest.id;
+    SFX.play(560, 0.06, 'triangle');
+    return true;
+  }
+
+  function updateRooms(dt) {
+    world.rooms.forEach(room => {
+      const rs = roomState[room.id];
+      if (rs.status === 'occupied') {
+        rs.timer -= dt;
+        if (rs.timer <= 0) {
+          rs.status = 'dirty';
+          rs.guestId = null;
+          const guest = state.guests.find(g => g.roomId === room.id && g.state === 'staying');
+          if (guest) guest.state = 'left';
+          rs.coin = Math.floor((state.roomIncomeBase + state.areaLevel * 10) * (1 + state.upgrades.areas * 0.12));
+        }
+      }
+    });
+  }
+
+  let cleanProgress = { roomId: null, t: 0 };
+  function handlePlayerActions(dt) {
+    // Check-in an der Rezeption
+    tryCheckIn(false);
+
+    // Geld einsammeln / reinigen
+    world.rooms.forEach(room => {
+      const rs = roomState[room.id];
+      const center = { x: room.x + 44, y: room.y + 44 };
+      if (rs.coin > 0 && nearest(state.player, center, 34)) {
+        state.money += rs.coin;
+        rs.coin = 0;
+        SFX.play(760, 0.07, 'square');
+      }
+      if (rs.status === 'dirty' && nearest(state.player, center, 34)) {
+        if (cleanProgress.roomId !== room.id) cleanProgress = { roomId: room.id, t: 0 };
+        cleanProgress.t += dt;
+        if (cleanProgress.t >= state.cleanSeconds) {
+          rs.status = 'clean';
+          cleanProgress = { roomId: null, t: 0 };
+          state.reputation = Math.min(100, state.reputation + 1.5);
+          SFX.play(460, 0.09, 'sine');
+        }
+      }
+    });
+  }
+
+  function updateHelpers(dt) {
+    state.helpers.forEach((h, idx) => {
+      if (idx === 0) {
+        // Rezeptionist
+        moveEntity(h, { x: world.reception.x + 8, y: world.reception.y + 8 }, 110, dt);
+        if (Math.random() < 0.02) tryCheckIn(true);
+      } else {
+        // Reinigungskraft
+        const dirty = world.rooms.find(r => roomState[r.id].status === 'dirty');
+        if (!dirty) return;
+        const c = { x: dirty.x + 44, y: dirty.y + 44 };
+        moveEntity(h, c, 120, dt);
+        if (nearest(h, c, 18)) {
+          roomState[dirty.id].status = 'clean';
+          state.reputation = Math.min(100, state.reputation + 0.7);
+          SFX.play(390, 0.05, 'triangle');
+        }
+      }
+    });
+  }
+
+  function updatePlayer(dt) {
+    const dir = { x: 0, y: 0 };
+    if (state.keys['ArrowUp'] || state.keys['w']) dir.y -= 1;
+    if (state.keys['ArrowDown'] || state.keys['s']) dir.y += 1;
+    if (state.keys['ArrowLeft'] || state.keys['a']) dir.x -= 1;
+    if (state.keys['ArrowRight'] || state.keys['d']) dir.x += 1;
+
+    if (dir.x || dir.y) {
+      const len = Math.hypot(dir.x, dir.y);
+      state.player.x += (dir.x / len) * state.player.speed * dt;
+      state.player.y += (dir.y / len) * state.player.speed * dt;
+      state.player.target = null;
+    } else if (state.player.target) {
+      moveEntity(state.player, state.player.target, state.player.speed, dt);
+      if (nearest(state.player, state.player.target, 6)) state.player.target = null;
+    }
+
+    state.player.x = Math.max(14, Math.min(world.width - 14, state.player.x));
+    state.player.y = Math.max(14, Math.min(world.height - 14, state.player.y));
+  }
+
+  function tick(dt) {
+    if (!state.running) return;
+    state.spawnTimer += dt;
+    if (state.spawnTimer >= state.spawnEvery) {
+      state.spawnTimer = 0;
+      if (state.guests.filter(g => g.state === 'queue').length < 18) addGuest();
+    }
+
+    state.reputation = Math.max(0, state.reputation - dt * 0.25 * Math.max(0, state.guests.filter(g => g.state === 'queue').length - 2));
+
+    updatePlayer(dt);
+    updateGuestLogic(dt);
+    updateRooms(dt);
+    handlePlayerActions(dt);
+    updateHelpers(dt);
+
+    if (state.reputation <= 0) {
+      state.running = false;
+      gameOverOverlay.style.display = 'grid';
+    }
+    render();
+  }
+
+  function render() {
+    board.style.width = world.width + 'px';
+    board.style.height = world.height + 'px';
+    board.innerHTML = '';
+
+    world.zones.forEach((z, i) => {
+      if (i > state.areaLevel) return;
+      const el = document.createElement('div');
+      el.className = 'zone';
+      Object.assign(el.style, { left: z.x + 'px', top: z.y + 'px', width: z.w + 'px', height: z.h + 'px' });
+      el.textContent = z.label;
+      board.appendChild(el);
+    });
+
+    world.rooms.forEach(room => {
+      const rs = roomState[room.id];
+      const el = document.createElement('div');
+      el.className = 'room' + (rs.status === 'locked' ? ' locked' : '');
+      Object.assign(el.style, { left: room.x + 'px', top: room.y + 'px' });
+      el.innerHTML = `<div>Zimmer ${room.id}</div><div class="state">${statusText(rs.status)}</div>`;
+      board.appendChild(el);
+      if (rs.coin > 0) {
+        const coin = document.createElement('div');
+        coin.className = 'coin';
+        coin.style.left = (room.x + 70) + 'px';
+        coin.style.top = (room.y + 20) + 'px';
+        board.appendChild(coin);
+      }
+    });
+
+    drawEntity(state.player, 'player', '🧑');
+    state.guests.forEach(g => {
+      if (g.state !== 'left') drawEntity(g, 'guest', '🧳');
+    });
+    state.helpers.forEach(h => drawEntity(h, 'helper', '🤖'));
+
+    statsEls.money.textContent = Math.floor(state.money) + ' €';
+    statsEls.reputation.textContent = Math.floor(state.reputation);
+    statsEls.waiting.textContent = state.guests.filter(g => g.state === 'queue').length;
+    statsEls.freeRooms.textContent = world.rooms.filter(r => roomState[r.id].status === 'clean').length;
+
+    const tasks = [];
+    if (state.guests.some(g => g.state === 'queue')) tasks.push('Gäste an der Rezeption einchecken.');
+    if (world.rooms.some(r => roomState[r.id].status === 'dirty')) tasks.push('Verschmutzte Zimmer reinigen.');
+    if (state.money >= 100) tasks.push('Upgrade kaufen, um schneller zu expandieren.');
+    if (!tasks.length) tasks.push('Warte auf neue Gäste und halte dein Hotel in Schuss.');
+    statsEls.tasks.innerHTML = tasks.map(t => `<li>${t}</li>`).join('');
+
+    renderUpgrades();
+  }
+
+  function drawEntity(ent, cls, icon) {
+    const el = document.createElement('div');
+    el.className = 'entity ' + cls;
+    el.style.left = ent.x + 'px';
+    el.style.top = ent.y + 'px';
+    el.textContent = icon;
+    board.appendChild(el);
+  }
+
+  function statusText(s) {
+    return ({ clean: 'Sauber', dirty: 'Schmutzig', occupied: 'Belegt', locked: 'Gesperrt' })[s] || s;
+  }
+
+  function renderUpgrades() {
+    upgradesEl.innerHTML = '';
+    upgradeDefs.forEach(def => {
+      const lvl = state.upgrades[def.id];
+      const cost = getCost(def);
+      const full = lvl >= def.max;
+      const card = document.createElement('div');
+      card.className = 'upgrade';
+      card.innerHTML = `
+        <strong>${def.name}</strong>
+        <div>${def.desc}</div>
+        <div>Level: ${lvl}/${def.max}</div>
+        <button ${full || state.money < cost ? 'disabled' : ''}>${full ? 'Max' : `Kaufen (${cost} €)`}</button>
+      `;
+      card.querySelector('button').onclick = () => {
+        if (full || state.money < cost) return;
+        state.money -= cost;
+        state.upgrades[def.id]++;
+        def.apply(state.upgrades[def.id]);
+        SFX.play(670, 0.09, 'triangle');
+        render();
+      };
+      upgradesEl.appendChild(card);
+    });
+  }
+
+  // Input
+  window.addEventListener('keydown', e => state.keys[e.key] = true);
+  window.addEventListener('keyup', e => state.keys[e.key] = false);
+  board.addEventListener('pointerdown', e => {
+    const rect = board.getBoundingClientRect();
+    const sx = world.width / rect.width;
+    const sy = world.height / rect.height;
+    state.player.target = { x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy };
+  });
+
+  // Mobiler Joystick
+  const joystick = document.getElementById('joystick');
+  const knob = document.getElementById('knob');
+  let joyActive = false;
+  joystick.addEventListener('pointerdown', () => joyActive = true);
+  window.addEventListener('pointerup', () => { joyActive = false; state.keys = {}; knob.style.transform = 'translate(-50%, -50%)'; });
+  window.addEventListener('pointermove', e => {
+    if (!joyActive) return;
+    const r = joystick.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let dx = e.clientX - cx, dy = e.clientY - cy;
+    const max = 22;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d > max) { dx = dx / d * max; dy = dy / d * max; }
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    state.keys = {};
+    if (dy < -6) state.keys['ArrowUp'] = true;
+    if (dy > 6) state.keys['ArrowDown'] = true;
+    if (dx < -6) state.keys['ArrowLeft'] = true;
+    if (dx > 6) state.keys['ArrowRight'] = true;
+  });
+
+  // Start / Reset
+  document.getElementById('startBtn').addEventListener('click', () => {
+    menuOverlay.style.display = 'none';
+    state.running = true;
+  });
+  document.getElementById('resetBtn').addEventListener('click', () => location.reload());
+
+  // Initiale Upgrade-Effekte anwenden
+  upgradeDefs.forEach(def => def.apply(state.upgrades[def.id]));
+  render();
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    tick(dt);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
